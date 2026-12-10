@@ -1,4 +1,6 @@
 ﻿#include "main.h"
+#include <cmath>
+#include <cstdint>
 
 pros::Controller master(pros::E_CONTROLLER_MASTER);
 
@@ -13,6 +15,57 @@ pros::Motor claw_motor(10);
 
 // Claw (manual only): positive power = open, negative = close.
 constexpr int clawOpenPower = 64;
+
+constexpr double driveWheelDiameterInches = 3.25;
+// Set this to motor-shaft rotations per wheel rotation if the drive is geared.
+constexpr double driveMotorRevsPerWheelRev = 1.0;
+constexpr double drivePositionToleranceDegrees = 5.0;
+
+// Blocking encoder-based straight drive; false means a command failed or timed out.
+bool driveInches(double inches, std::int32_t velocityRpm = 200, std::uint32_t timeoutMs = 5000) {
+    if (!std::isfinite(inches) || velocityRpm <= 0 || velocityRpm > 600 || timeoutMs == 0) {
+        return false;
+    }
+    if (inches == 0.0) return true;
+
+    constexpr double pi = 3.14159265358979323846;
+    const double targetDegrees =
+        inches * 360.0 * driveMotorRevsPerWheelRev / (pi * driveWheelDiameterInches);
+    const double leftStart = left_motors.get_position();
+    const double rightStart = right_motors.get_position();
+    if (!std::isfinite(leftStart) || !std::isfinite(rightStart)) return false;
+
+    const std::int32_t leftResult = left_motors.move_relative(targetDegrees, velocityRpm);
+    const std::int32_t rightResult = right_motors.move_relative(targetDegrees, velocityRpm);
+    if (leftResult != 1 || rightResult != 1) {
+        left_motors.move(0);
+        right_motors.move(0);
+        return false;
+    }
+
+    const std::uint32_t startTime = pros::millis();
+    while (pros::millis() - startTime < timeoutMs) {
+        const double leftPosition = left_motors.get_position();
+        const double rightPosition = right_motors.get_position();
+        if (!std::isfinite(leftPosition) || !std::isfinite(rightPosition)) {
+            left_motors.move(0);
+            right_motors.move(0);
+            return false;
+        }
+
+        const double leftTravel = leftPosition - leftStart;
+        const double rightTravel = rightPosition - rightStart;
+        if (std::fabs(targetDegrees - leftTravel) <= drivePositionToleranceDegrees &&
+            std::fabs(targetDegrees - rightTravel) <= drivePositionToleranceDegrees) {
+            return true;
+        }
+        pros::delay(10);
+    }
+
+    left_motors.move(0);
+    right_motors.move(0);
+    return false;
+}
 
 void initialize() {
 dr4b_motors.tare_position();
@@ -31,11 +84,7 @@ color_motor.move(0);
 
 void competition_initialize() {}
 
-void autonomous() {
-
-
-
-}
+void autonomous() {}
 
 void opcontrol() {
 while (true) {
