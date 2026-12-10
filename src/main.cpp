@@ -31,12 +31,13 @@ bool driveInches(double inches, std::int32_t velocityRpm = 200, std::uint32_t ti
     constexpr double pi = 3.14159265358979323846;
     const double targetDegrees =
         inches * 360.0 * driveMotorRevsPerWheelRev / (pi * driveWheelDiameterInches);
+    const double rightTargetDegrees = -targetDegrees;
     const double leftStart = left_motors.get_position();
     const double rightStart = right_motors.get_position();
     if (!std::isfinite(leftStart) || !std::isfinite(rightStart)) return false;
 
     const std::int32_t leftResult = left_motors.move_relative(targetDegrees, velocityRpm);
-    const std::int32_t rightResult = right_motors.move_relative(targetDegrees, velocityRpm);
+    const std::int32_t rightResult = right_motors.move_relative(rightTargetDegrees, velocityRpm);
     if (leftResult != 1 || rightResult != 1) {
         left_motors.move(0);
         right_motors.move(0);
@@ -56,7 +57,7 @@ bool driveInches(double inches, std::int32_t velocityRpm = 200, std::uint32_t ti
         const double leftTravel = leftPosition - leftStart;
         const double rightTravel = rightPosition - rightStart;
         if (std::fabs(targetDegrees - leftTravel) <= drivePositionToleranceDegrees &&
-            std::fabs(targetDegrees - rightTravel) <= drivePositionToleranceDegrees) {
+            std::fabs(rightTargetDegrees - rightTravel) <= drivePositionToleranceDegrees) {
             return true;
         }
         pros::delay(10);
@@ -86,10 +87,9 @@ void competition_initialize() {}
 
 void autonomous() {
 
-driveInches(24.0, 200, 3000);
+driveInches(24.0, 300, 5000);
 
 }
-
 void opcontrol() {
 while (true) {
 int proximity = color_sensor.get_proximity();
