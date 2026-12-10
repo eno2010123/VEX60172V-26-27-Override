@@ -1,7 +1,4 @@
 ﻿#include "main.h"
-#include <string>
-#include "lemlib/api.hpp"
-#include <cmath>
 
 pros::Controller master(pros::E_CONTROLLER_MASTER);
 
@@ -14,130 +11,14 @@ pros::Motor color_motor(8);
 // The 5.5W motor has no cartridge color/gearset to configure.
 pros::Motor claw_motor(10);
 
-// The IMU needs its own smart-port slot; keep it off the optical sensor's port.
-pros::Imu imu(5);
-pros::adi::Encoder vertical_encoder('C', 'D', true);
-
-lemlib::TrackingWheel vertical_tracking_wheel(&vertical_encoder, lemlib::Omniwheel::NEW_325, -2.5);
-
-lemlib::OdomSensors sensors(
-&vertical_tracking_wheel,
-nullptr,
-nullptr,
-nullptr,
-&imu
-);
-
-lemlib::ExpoDriveCurve throttle_curve(3, 10, 1.019);
-lemlib::ExpoDriveCurve steer_curve(3, 10, 1.019);
-
-// LemLib chassis PID starting settings: distance control, then heading control.
-// Tune these gains on the robot; good values depend on its drivetrain and tracking.
-lemlib::ControllerSettings lateral_controller(10, 0, 3, 3, 1, 100, 3, 500, 20);
-lemlib::ControllerSettings angular_controller(2, 0, 10, 3, 1, 100, 3, 500, 0);
-
-lemlib::Drivetrain drivetrain(&left_motors, &right_motors, 10, lemlib::Omniwheel::NEW_325, 600, 2);
-
-lemlib::Chassis chassis(
-drivetrain,
-lateral_controller,
-angular_controller,
-sensors,
-&throttle_curve,
-&steer_curve
-);
-
 // Claw (manual only): positive power = open, negative = close.
 constexpr int clawOpenPower = 64;
-
-// ---------------------------------------------------------------------------
-// FIELD / ROBOT GEOMETRY (inches).
-// Origin = field center, +x right, +y up-field, heading 0 = +x,
-// and positive heading is counterclockwise (LemLib's frame).
-// Source: Override manual v2.1 -- 140.4 in inside
-// wall-to-wall, 6x6 tiles, so one tile = 23.4 in. The Midfield is a 2x2-tile
-// diamond whose tape-centerline points are one tile from center.
-// ---------------------------------------------------------------------------
-namespace geo {
-constexpr double FIELD_INSIDE = 140.4;
-constexpr double WALL = FIELD_INSIDE / 2.0; // 70.2
-constexpr double TILE = FIELD_INSIDE / 6.0; // 23.4 tile pitch
-
-// The Midfield is bounded by the INNER tape edge. Tape width ASSUMED 2.5 in
-// (the manual only lists 2.5 in for the Autonomous Line) -- verify on your field.
-constexpr double TAPE_WIDTH = 2.5;
-
-constexpr double ROBOT_LEN = 18.0;
-constexpr double ROBOT_WID = 18.0;
-// Tracking center -> FRONT edge (the claw end). 9.0 assumes the wheels are
-// centered on an 18 in robot. MEASURE THIS.
-constexpr double FRONT_OFFSET = 9.0;
-constexpr double REAR_OFFSET = ROBOT_LEN - FRONT_OFFSET;
-} // namespace geo
-
-void drawMiniField(const lemlib::Pose& pose) {
-constexpr int fieldLeft = 20;
-constexpr int fieldTop = 25;
-constexpr int fieldRight = 210;
-constexpr int fieldBottom = 215;
-constexpr double pixelsPerInch = 190.0 / 144.0;
-constexpr double pi = 3.14159265358979323846;
-
-pros::screen::set_eraser(pros::Color::black);
-pros::screen::erase();
-
-pros::screen::set_pen(pros::Color::dark_green);
-pros::screen::fill_rect(fieldLeft, fieldTop, fieldRight, fieldBottom);
-pros::screen::set_pen(pros::Color::white);
-pros::screen::draw_rect(fieldLeft, fieldTop, fieldRight, fieldBottom);
-pros::screen::draw_line(115, fieldTop, 115, fieldBottom);
-pros::screen::draw_line(fieldLeft, 120, fieldRight, 120);
-pros::screen::draw_circle(115, 120, 14);
-
-int robotX = static_cast<int>(115 + pose.x * pixelsPerInch);
-int robotY = static_cast<int>(120 - pose.y * pixelsPerInch);
-if (robotX < fieldLeft + 8) robotX = fieldLeft + 8;
-if (robotX > fieldRight - 8) robotX = fieldRight - 8;
-if (robotY < fieldTop + 8) robotY = fieldTop + 8;
-if (robotY > fieldBottom - 8) robotY = fieldBottom - 8;
-
-pros::screen::set_pen(pros::Color::blue);
-pros::screen::fill_rect(robotX - 7, robotY - 7, robotX + 7, robotY + 7);
-double heading = pose.theta * pi / 180.0;
-pros::screen::set_pen(pros::Color::yellow);
-pros::screen::draw_line(
-robotX,
-robotY,
-static_cast<int>(robotX + std::sin(heading) * 13),
-static_cast<int>(robotY - std::cos(heading) * 13)
-);
-
-pros::screen::set_pen(pros::Color::white);
-pros::screen::print(pros::E_TEXT_MEDIUM, 235, 35, "MINI FIELD");
-pros::screen::print(pros::E_TEXT_SMALL, 235, 70, "X: %.1f in", pose.x);
-pros::screen::print(pros::E_TEXT_SMALL, 235, 95, "Y: %.1f in", pose.y);
-pros::screen::print(pros::E_TEXT_SMALL, 235, 120, "H: %.1f deg", pose.theta);
-}
 
 void initialize() {
 dr4b_motors.tare_position();
 dr4b_motors.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
 claw_motor.set_brake_mode(pros::E_MOTOR_BRAKE_HOLD);
 color_sensor.set_led_pwm(100);
-
-// Needed so the autonomous can hold a straight heading with the IMU.
-// Robot must sit still while it runs. If the IMU isn't plugged in yet,
-// comment this line out.
-chassis.calibrate();
-
-// Draws a top-down field and follows the robot's odometry pose.
-pros::Task screen_task([]() {
-while (true) {
-lemlib::Pose pose = chassis.getPose();
-drawMiniField(pose);
-pros::delay(100);
-}
-});
 }
 
 void disabled() {
@@ -150,25 +31,12 @@ color_motor.move(0);
 
 void competition_initialize() {}
 
-// ---------------------------------------------------------------------------
-// TOGGLE + PARK IN THE MIDFIELD (straight moves only, no turns)
-//
-// SETUP ASSUMED: robot starts on the field's RIGHT wall, claw end touching the
-// wall, facing it (heading 90), centered on that wall's toggle.
-//
-// 1. Twice: drive straight back (arm down), then charge straight forward at
-// full speed into the toggle (arm up).
-// 2. Then drive straight back, all the way, until the rear end is inside the
-// Midfield. Claw is never touched.
-//
-// Distances are open-loop: inches -> time from wheel radius and motor rpm.
-// Every straight move holds the IMU heading, so it cannot veer.
-// ---------------------------------------------------------------------------
 void autonomous() {
 
 
 
 }
+
 void opcontrol() {
 while (true) {
 int proximity = color_sensor.get_proximity();
@@ -179,7 +47,16 @@ color_motor.move(yellow_detected ? 127 : 0);
 
 int forward = master.get_analog(pros::E_CONTROLLER_ANALOG_RIGHT_X);
 int turn = master.get_analog(pros::E_CONTROLLER_ANALOG_LEFT_Y);
-chassis.arcade(forward, turn);
+int left_power = forward + turn;
+int right_power = forward - turn;
+
+if (left_power > 127) left_power = 127;
+if (left_power < -127) left_power = -127;
+if (right_power > 127) right_power = 127;
+if (right_power < -127) right_power = -127;
+
+left_motors.move(left_power);
+right_motors.move(right_power);
 
 if (master.get_digital(pros::E_CONTROLLER_DIGITAL_R1)) {
 dr4b_motors.move(127);
