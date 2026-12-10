@@ -7,7 +7,7 @@
  * This file should not be modified by users, since it gets replaced whenever
  * a kernel upgrade occurs.
  *
- * \Copyright (c) 2017-2026, Purdue University ACM SIGBots.
+ * \copyright (c) 2017-2024, Purdue University ACM SIGBots.
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -460,7 +460,7 @@ namespace literals {
  * }
  * \endcode
  */
-const pros::Optical operator""_opt(const unsigned long long int o);
+const pros::Optical operator"" _opt(const unsigned long long int o);
 }  // namespace literals
 }  // namespace v5
 }  // namespace pros

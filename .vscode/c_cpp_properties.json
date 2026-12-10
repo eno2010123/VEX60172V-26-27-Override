@@ -4,22 +4,20 @@
       "name": "PROS Project",
       "includePath": [
         "${workspaceFolder}/**",
-        "c:\\Users\\enoze\\OneDrive\\Documents\\Robotics\\pros-transition-overidecomp2\\include",
-        "c:\\Users\\enoze\\Downloads\\VEX60172T-26-27-Override\\include",
-        "\\\\sokar\\students\\enozelo\\My Documents\\VEX60172V-26-27-Override\\include"
+        "c:\\Users\\jacdworianyn\\Desktop\\quadrant-loaders\\include"
       ],
       "defines": [
         "_DEBUG",
         "UNICODE",
         "_UNICODE"
       ],
-      "compilerPath": "c:\\Users\\ENOZELO\\AppData\\Roaming\\Code\\User\\globalStorage\\sigbots.pros\\install\\pros-toolchain-windows\\usr\\bin\\arm-none-eabi-g++",
+      "compilerPath": "c:\\Users\\jacdworianyn\\AppData\\Roaming\\Code\\User\\globalStorage\\sigbots.pros\\install\\pros-toolchain-windows\\usr\\bin\\arm-none-eabi-g++",
       "cStandard": "gnu11",
       "cppStandard": "gnu++20",
       "intelliSenseMode": "gcc-arm",
       "browse": {
         "path": [
-          "\\\\sokar\\students\\enozelo\\My Documents\\VEX60172V-26-27-Override"
+          "c:\\Users\\jacdworianyn\\Desktop\\quadrant-loaders"
         ],
         "limitSymbolsToIncludedHeaders": true,
         "databaseFilename": ""
