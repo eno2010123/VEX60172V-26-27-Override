@@ -84,7 +84,11 @@ color_motor.move(0);
 
 void competition_initialize() {}
 
-void autonomous() {}
+void autonomous() {
+
+driveInches(24.0, 200, 3000);
+
+}
 
 void opcontrol() {
 while (true) {
